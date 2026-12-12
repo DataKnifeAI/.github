@@ -1,0 +1,116 @@
+# Audit DataKnifeAI repository lockdown and, when a token is present, apply
+# missing per-repo controls. Never changes visibility. Never requires 1+ reviews.
+name: Org repository lockdown
+
+on:
+  schedule:
+    # Daily sweep: audit every repo, then apply missing baseline when an admin token exists.
+    - cron: "17 8 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: audit reports drift; apply adds missing per-repo controls
+        type: choice
+        options:
+          - audit
+          - apply
+        default: audit
+      recent_days:
+        description: If set above 0, only repos created in the last N days
+        type: string
+        default: "0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: org-lockdown
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit lockdown
+    runs-on: ubuntu-latest
+    outputs:
+      admin_token: ${{ steps.token.outputs.admin_token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select token
+        id: token
+        env:
+          ORG_LOCKDOWN_TOKEN: ${{ secrets.ORG_LOCKDOWN_TOKEN }}
+          ADMIN_ORG_TOKEN: ${{ secrets.ADMIN_ORG_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ORG_LOCKDOWN_TOKEN:-}" ]; then
+            echo "source=ORG_LOCKDOWN_TOKEN" >> "$GITHUB_OUTPUT"
+            echo "admin_token=true" >> "$GITHUB_OUTPUT"
+            echo "ORG_LOCKDOWN_TOKEN is set."
+          elif [ -n "${ADMIN_ORG_TOKEN:-}" ]; then
+            echo "source=ADMIN_ORG_TOKEN" >> "$GITHUB_OUTPUT"
+            echo "admin_token=true" >> "$GITHUB_OUTPUT"
+            echo "ADMIN_ORG_TOKEN is set."
+          else
+            echo "source=GITHUB_TOKEN" >> "$GITHUB_OUTPUT"
+            echo "admin_token=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ORG_LOCKDOWN_TOKEN is not set. Audit will use GITHUB_TOKEN, which cannot read other repositories' admin settings. Add a repo secret with repo + read:org (admin:org optional)."
+          fi
+
+      - name: Audit public lockdown baseline
+        continue-on-error: ${{ steps.token.outputs.admin_token == 'true' && (github.event_name == 'schedule' || github.event.inputs.mode == 'apply') }}
+        env:
+          GH_TOKEN: ${{ secrets.ORG_LOCKDOWN_TOKEN || secrets.ADMIN_ORG_TOKEN || github.token }}
+          ORG_LOCKDOWN_TOKEN: ${{ secrets.ORG_LOCKDOWN_TOKEN || secrets.ADMIN_ORG_TOKEN || github.token }}
+          ORG_LOCKDOWN_REDACT_PRIVATE: "1"
+          RECENT_DAYS: ${{ github.event.inputs.recent_days || '0' }}
+        run: |
+          set -euo pipefail
+          extra=()
+          recent="${RECENT_DAYS:-0}"
+          if [ "${recent}" != "0" ] && [ -n "${recent}" ]; then
+            extra+=(--recent-days "${recent}")
+          fi
+          python3 scripts/org_lockdown.py --mode audit --org DataKnifeAI "${extra[@]}"
+
+  apply:
+    name: Apply missing lockdown
+    runs-on: ubuntu-latest
+    needs: audit
+    if: >
+      always() &&
+      (
+        github.event.inputs.mode == 'apply' ||
+        (github.event_name == 'schedule' && needs.audit.outputs.admin_token == 'true')
+      )
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Require apply token
+        env:
+          ORG_LOCKDOWN_TOKEN: ${{ secrets.ORG_LOCKDOWN_TOKEN }}
+          ADMIN_ORG_TOKEN: ${{ secrets.ADMIN_ORG_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ORG_LOCKDOWN_TOKEN:-}" ] && [ -z "${ADMIN_ORG_TOKEN:-}" ]; then
+            echo "::error::Apply needs repo secret ORG_LOCKDOWN_TOKEN (or ADMIN_ORG_TOKEN). Create a PAT with repo and read:org, then: gh secret set ORG_LOCKDOWN_TOKEN -R DataKnifeAI/.github"
+            exit 1
+          fi
+          echo "Apply token is present."
+
+      - name: Apply missing per-repo controls
+        env:
+          GH_TOKEN: ${{ secrets.ORG_LOCKDOWN_TOKEN || secrets.ADMIN_ORG_TOKEN }}
+          ORG_LOCKDOWN_TOKEN: ${{ secrets.ORG_LOCKDOWN_TOKEN || secrets.ADMIN_ORG_TOKEN }}
+          ORG_LOCKDOWN_REDACT_PRIVATE: "1"
+          RECENT_DAYS: ${{ github.event.inputs.recent_days || '0' }}
+        run: |
+          set -euo pipefail
+          extra=()
+          recent="${RECENT_DAYS:-0}"
+          if [ "${recent}" != "0" ] && [ -n "${recent}" ]; then
+            extra+=(--recent-days "${recent}")
+          fi
+          python3 scripts/org_lockdown.py --mode apply --org DataKnifeAI "${extra[@]}"
