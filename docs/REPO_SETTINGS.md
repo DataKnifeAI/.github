@@ -10,7 +10,7 @@ Related: [`PROJECT_SETUP.md`](PROJECT_SETUP.md) (agent skills / Cloud Agent work
 
 **GitLab mirrors:** first-party repos under [`dk-raas/dkai`](https://gitlab.com/groups/dk-raas/dkai) follow the same solo-dev intent, with an explicit **CI/Mirror exception** so GitHub Actions can force-push with `GITLAB_TOKEN`. See GitLab [`PROJECT_SETTINGS.md`](https://gitlab.com/dk-raas/dkai/gitlab-profile/-/blob/main/docs/PROJECT_SETTINGS.md) (source overlay: [`gitlab-profile/docs/PROJECT_SETTINGS.md`](../gitlab-profile/docs/PROJECT_SETTINGS.md)).
 
-This document describes the **target** state. Existing repos may drift; prefer fixing settings intentionally (new repos first, then high-traffic product repos) rather than bulk-changing everything at once.
+This document describes the **target** state. Existing repos may drift; prefer fixing settings intentionally (new repos first, then high-traffic product repos) rather than bulk-changing everything at once. Contribution lockdown ([below](#contribution-lockdown)) is the exception: it is applied org-wide so only collaborators can open issues, create branches, and open pull requests.
 
 ## Scope
 
@@ -21,7 +21,7 @@ This document describes the **target** state. Existing repos may drift; prefer f
 | Private repos on free GitHub plans | Apply what the plan allows; classic branch protection / rulesets may be unavailable |
 | Forks of upstream projects | Partial — see [Forks](#forks) |
 
-Org-level rulesets (if enabled later) should encode the same defaults so new repos inherit them. As of the last review, org rulesets were not readable without `admin:org` scope; do not assume they are configured.
+Org-level rulesets (if enabled later) should encode the same defaults so new repos inherit them. Organization rulesets need the `admin:org` token scope, and GitHub documents org rulesets for Team and Enterprise plans. DataKnifeAI is on GitHub Free; contribution lockdown therefore uses per-repository settings and rulesets.
 
 ## New repository defaults
 
@@ -31,6 +31,8 @@ Use these when creating a repo (UI or `gh repo create` / `gh repo edit`).
 |---------|-------------|--------|
 | Default branch | `main` | Already universal across first-party repos |
 | Issues | **On** | Track work in the owning repo unless there is a deliberate hub |
+| Issue creation | **Collaborators only** | See [Contribution lockdown](#contribution-lockdown) |
+| Pull request creation | **Collaborators only** | See [Contribution lockdown](#contribution-lockdown) |
 | Projects | On (optional) | Harmless default; use org/user projects if preferred |
 | Wiki | **Off** | Prefer Markdown in the repo (`README` / `docs/`) so docs version with code |
 | Downloads | Off | Legacy “Downloads” tab; unused |
@@ -53,6 +55,38 @@ gh repo edit DataKnifeAI/<repo> \
   --allow-update-branch
 # Disable wiki when the API/UI allows (GitHub has no universal --disable-wiki flag on all gh versions).
 ```
+
+## Contribution lockdown
+
+Only DataKnifeAI collaborators may open issues, create branches, and open pull requests. Public read access stays on. Issues stay enabled. Solo maintainers and org admins keep write access so they can still branch, open PRs, and merge under the [solo-dev protection](#default-branch-protection--rulesets) model (PR required, **0** required reviews).
+
+GitHub expresses “org members only” as **collaborators only**. The org default repository permission is **write**, both current members (`surrealwolf`, `majorblue7`) are collaborators, and there are no outside collaborators. Adding an outside collaborator later would also grant that person collaborator contribution rights.
+
+| Control | Setting | How |
+|---------|---------|-----|
+| Issues | Collaborators only | GraphQL `updateRepository` → `issueCreationPolicy: COLLABORATORS_ONLY` |
+| Pull requests | Collaborators only | REST `pull_request_creation_policy=collaborators_only` (also GraphQL `pullRequestCreationPolicy`) |
+| Branch creation | Bypass list only | Repository ruleset **Restrict branch creation to collaborators**: `creation` on `~ALL` |
+
+### Branch-creation ruleset bypass
+
+Keep these actors on the ruleset so members and automation can still create branches:
+
+- Organization admin
+- Repository roles: admin (`5`), maintain (`2`), write (`4`)
+- Team `contributors`
+- GitHub Apps GitHub accepts on that repo: Cursor, CodeRabbit, and Dependabot when the repo allows Dependabot as a bypass actor
+
+GitHub rejected GitHub Actions and the ARC runner app as ruleset bypass actors (`must be part of the ruleset source or owner organization`). Workflows that create branches with `GITHUB_TOKEN` may need a UI check if GitHub later allows adding Actions.
+
+### Plan and permission limits
+
+- **Org rulesets:** not created. Current `gh` token scopes are `repo`, `read:org`, `workflow`, and `gist`. Listing or creating org rulesets requires `admin:org`.
+- **Private repos** (`gitops-fleet`, `workstation-setup`, `ripknife-configs`): issue and PR collaborator-only policies are set. Branch rulesets stay unavailable on GitHub Free private repositories until the plan includes that feature.
+- **Archived repos** (`democratic-csi`, `freya`, `windrose-server-k8s`, `satisfactory-server-k8s`): GitHub rejects setting writes while archived.
+- New repositories do **not** inherit this lockdown until an org ruleset exists or the same per-repo settings are applied at creation.
+
+Apply the same three controls on every new public repo. After `gh auth refresh -h github.com -s admin:org` and a plan that supports org rulesets, encode the branch-creation ruleset once at org level so new repos inherit it.
 
 ## Default branch protection / rulesets
 
@@ -82,7 +116,7 @@ Empty required-check lists with “strict” up-to-date only are a weak gate and
 
 ### Rulesets (optional overlay)
 
-Repository rulesets are fine for additive policy (for example Copilot code review on the default branch, block force-push / deletion). Prefer **one clear story**: either classic protection plus a small ruleset overlay, or a single ruleset that encodes the same intent. Avoid duplicating conflicting review requirements—especially do not layer a “1 approval” ruleset on top of solo classic protection.
+Repository rulesets are fine for additive policy (for example Copilot code review on the default branch, block force-push / deletion, or [restrict branch creation](#contribution-lockdown)). Prefer **one clear story**: either classic protection plus a small ruleset overlay, or a single ruleset that encodes the same intent. Avoid duplicating conflicting review requirements—especially do not layer a “1 approval” ruleset on top of solo classic protection. The branch-creation ruleset is additive and does not change required reviews.
 
 ### When the org grows
 
@@ -93,7 +127,7 @@ Bump protection when there is more than one active maintainer or external contri
 | Required approving reviews | **1** (or more for sensitive repos) |
 | `CODEOWNERS` | Add and keep accurate; optionally require code-owner review |
 | Include administrators | **On** so admins follow the same path |
-| Org rulesets | Encode the shared defaults so new repos inherit them |
+| Org rulesets | Encode the shared defaults, including contribution lockdown, so new repos inherit them |
 | Required status checks | Keep requiring only checks that actually run and stay green |
 
 Do not bulk-tighten every repo overnight; raise the floor on high-traffic product repos first, then new repos by default.
@@ -114,6 +148,8 @@ Do not add Dependabot ecosystems “for completeness” in repos with no lockfil
 Forks exist to track or contribute upstream. They intentionally differ:
 
 - **Issues off** (typical) — avoid splitting reports away from upstream
+- Issue and pull request creation still use **collaborators only**, matching the org lockdown
+- Public forks also get the branch-creation ruleset when the plan allows
 - Default branch may remain upstream’s (`main` or `master`)
 - Do **not** force org branding, org issue templates, or full product protection onto forks unless the fork is permanently diverged into a first-party product
 - Merge / delete-branch settings may stay loose; treat the fork as a mirror or contribution staging area
@@ -153,7 +189,8 @@ Observed across org-owned non-fork repos (representative audit; not a live dashb
 | Branch protection | **Missing** on several newer public repos (operators / related); apply solo-dev pattern when adding (`.github` meta repo aligned) |
 | Enforce admins | Often **on** on older protected repos; solo default prefers **off** (document tradeoff if leaving on) |
 | Required status checks | Strict up-to-date with **empty** check lists on some protected repos — clear or wire real CI |
-| Rulesets | Only a few repos (High Command) have a Copilot-review ruleset |
+| Rulesets | High Command keeps Copilot-review rulesets; public repos also have **Restrict branch creation to collaborators** |
+| Contribution lockdown | Collaborator-only issues and PRs on writable repos; archived repos stay read-only |
 | Dependabot config | Present on a small minority |
 | Vulnerability alerts | On for many newer repos; still off on a large older set |
 | Private repos | Branch protection / rulesets blocked without a paid plan feature |
@@ -162,7 +199,7 @@ Forks (separate): issues disabled; some default to `master`; not held to the fir
 
 ## Applying changes safely
 
-1. Set **new** repos to this pattern at creation time.
+1. Set **new** repos to this pattern at creation time, including collaborator-only issue/PR creation and the branch-creation ruleset on public repos.
 2. For existing repos, change settings in small batches; verify CI check names before requiring them.
 3. Prefer documenting intent here over silent bulk edits across the org.
 4. Private repos: enable whatever the plan allows; consider public + careful secrets hygiene, or a plan that includes protection, for repos that need hard gates.
