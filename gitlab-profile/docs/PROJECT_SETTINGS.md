@@ -9,6 +9,8 @@ GitHub → GitLab push mirror details (group profile): [GITLAB_MIRROR.md](https:
 
 This document describes the **target** state. Prefer intentional fixes over silent bulk churn.
 
+Stay on **GitLab.com Free**. Apply only Free-tier controls. Skip paid features (secret push protection, push rules, compliance frameworks, pull mirroring) and do not change billing.
+
 ## Scope
 
 | Kind | Apply? |
@@ -19,6 +21,8 @@ This document describes the **target** state. Prefer intentional fixes over sile
 | Forks of upstream | Partial — don’t impose org branding onto upstream identity |
 
 Group baseline today: `default_branch_protection_defaults` ≈ Maintainers may push/merge, force-push off for **new** projects. Active mirrors override force-push per the exception below.
+
+GitLab.com Free does **not** provide a reliable group default for wiki-off or members-only issues / merge requests. After creating a project, apply the [per-project lockdown](#contribution-lockdown) on that project. Group `wiki_access_level` can disable the **group** wiki; project wikis still need a per-project apply.
 
 ## Two paths (read this first)
 
@@ -34,25 +38,47 @@ Humans should still use MRs on GitLab even though Maintainers *can* push. The pu
 | Setting | Recommended | Notes |
 |---------|-------------|--------|
 | Default branch | `main` | Match GitHub |
-| Visibility | Leave as-is unless intentionally changing | Do not flip public/private in bulk |
-| Issues | **On** | Many projects still track on GitHub — either is fine; don’t split casually |
-| Wiki | **Off** | Prefer Markdown in-repo (`README` / `docs/`) |
+| Visibility | Leave as-is unless intentionally changing | Keep **public read** on public projects. Do not flip public/private in bulk |
+| Forking | **On** | Public clone/fork stays available |
+| Issues | **On**, **Only Project Members** | GitLab `issues_access_level=private`. Members-only is the Free equivalent of GitHub collaborators-only |
+| Merge requests | **On**, **Only Project Members** | GitLab `merge_requests_access_level=private`. Outsider MRs into the parent are blocked; forks can still exist |
+| Wiki | **Off** | Prefer Markdown in-repo (`README` / `docs/`). `wiki_access_level=disabled` |
 | Squash commits when merging | **On** (`default_on`) | Linear, readable `main` |
 | Merge commit / fast-forward | Optional | Squash is the default contributor path |
 | Delete source branch on merge | **On** | Avoids stale branches |
 | Auto-merge | Optional | Useful once CI is reliable |
 | Required approvals | **0** | Solo-dev; raise when a second person exists |
 | Pipeline must succeed to merge | **Only when CI is reliable** | Don’t require empty/flaky pipelines |
+| Job token inbound allowlist | **On** | Leave enabled |
 
 ```bash
 # Example (project path URL-encoded)
 glab api -X PUT projects/dk-raas%2Fdkai%2Fdevops%2Francher-deploy \
   -f default_branch=main \
   -f issues_enabled=true \
+  -f issues_access_level=private \
+  -f merge_requests_enabled=true \
+  -f merge_requests_access_level=private \
+  -f wiki_access_level=disabled \
   -f wiki_enabled=false \
   -f squash_option=default_on \
-  -f remove_source_branch_after_merge=true
+  -f remove_source_branch_after_merge=true \
+  -f forking_access_level=enabled
 ```
+
+## Contribution lockdown
+
+Public projects stay **readable without login**. Issues and merge requests stay enabled for members. Creation is limited to **project members** (`private` access), matching GitHub collaborators-only.
+
+| Control | Setting | GitLab mapping |
+|---------|---------|----------------|
+| Public read | Keep current visibility | Do not make public projects private |
+| Forking | Enabled | `forking_access_level=enabled` |
+| Wiki | Off | `wiki_access_level=disabled` |
+| Issues | Members only | `issues_enabled=true`, `issues_access_level=private` |
+| Merge requests | Members only | `merge_requests_enabled=true`, `merge_requests_access_level=private` |
+
+Do **not** enable group 2FA as part of this baseline.
 
 ## Protected branches (solo-dev + mirror)
 
@@ -65,11 +91,11 @@ Protect `main` on every active first-party project (`master` only if that branch
 | Branch protected | **Yes** | Protected branch `main` |
 | Who can **merge** | Maintainers | Allowed to merge: **Maintainers** |
 | Who can **push** | Maintainers | Allowed to push: **Maintainers** (enables token push; humans use MRs) |
-| Force push | See exception | **Off** for non-mirror-only experiments; **On** for push-mirror targets (below) |
+| Force push | See exception | **Off** for GitLab-native / non-mirror projects; **On** for push-mirror targets (below) |
 | Code Owner approval | **Off** | Enable only with real `CODEOWNERS` + >1 reviewer |
 | Required approvals | **0** | Project approvals / approval rules |
 
-“Allowed to push: **No one**” (MR-only) is stricter and fine for GitLab-native repos that are **not** GitHub push mirrors—but it **blocks** `GITLAB_TOKEN` direct push unless you add that bot/token user explicitly to Allowed to push.
+Keep Allowed to push as **Maintainers**. Do not set Allowed to push to **No one** on GitHub push mirrors: that **blocks** `GITLAB_TOKEN` direct push unless a dedicated bot user is added later.
 
 ### CI/Mirror exception (GitHub → GitLab direct push)
 
@@ -84,6 +110,10 @@ Most projects under `dk-raas/dkai` receive updates from GitHub Actions via [`pus
 | Allowed to merge | **Maintainers** | Human MR path |
 | Allow force push | **Yes** | `push-gitlab-mirror` uses `git push --force` |
 | Approvals before merge | **0** | Do not gate automated mirror history on review counts |
+
+This exception is required for GitHub CI to keep mirroring, including `gitlab-profile` and `devops/rancher-deploy`. When a project’s mirror status is unclear, keep Maintainer push **and** force-push so GitHub Actions is not blocked.
+
+Non-mirror / GitLab-native projects (for example `devops/ck-scenarios`) keep Maintainers push/merge with force-push **off**, matching the group default.
 
 Optional harder lockdown later: set Allowed to push to **No one**, then add a dedicated Project Access Token / bot **user** to Allowed to push (and keep force-push enabled for that path). Group/org PAT used as Maintainer is the simpler pattern in use today.
 
@@ -107,6 +137,8 @@ Create a Project Access Token (example for one project):
 
 For many mirrors, one **group** access token (or a Maintainer PAT) shared via a GitHub **org** secret is operationally simpler than N project tokens.
 
+GitHub mirror jobs run on GitHub, so protecting GitLab CI variables does not affect those jobs. Leave a GitLab secret **unprotected** when GitLab pipelines on unprotected branches or tags still need it (Harbor publish, image pulls, runner auth). Do not unmask secrets.
+
 ```bash
 # Protect / re-protect main for a push mirror (form-encoded)
 glab api -X POST "projects/<id>/protected_branches" \
@@ -118,7 +150,7 @@ glab api -X POST "projects/<id>/protected_branches" \
 # access_level 40 = Maintainer; 0 = No one
 ```
 
-If `main` is already protected, unprotect then re-protect (or use the UI) so push/force-push flags match the table above.
+If `main` is already protected, update the protected-branch flags (PATCH, or unprotect then re-protect) so push/force-push match the table above.
 
 ## When the group grows
 
@@ -128,16 +160,22 @@ If `main` is already protected, unprotect then re-protect (or use the UI) so pus
 | CODEOWNERS | Add and optionally require |
 | Push access | Prefer bot-only on Allowed to push; humans MR-only |
 | Force push | Narrow to the mirror bot if GitLab plan/UI allows finer grants |
-| Group push rules / compliance | Shared floor for new projects |
+| Group push rules / compliance | Shared floor for new projects **if** the plan includes them |
 
-## Group-level controls (optional later)
+## Group-level controls (Free vs later)
 
-| Capability | When to use |
-|------------|-------------|
-| Group push rules | Commit message / branch name conventions org-wide |
-| Group CI/CD variables | Shared non-secret defaults; secrets still least-privilege |
+| Capability | Free-tier stance |
+|------------|------------------|
+| `default_branch_protection_defaults` | Keep Maintainer push/merge, force-push **off** for new projects; mirrors override per project |
+| Group wiki | May disable group wiki (`wiki_access_level=disabled`); still apply wiki-off on each project |
+| Group 2FA | Leave **off** unless owners explicitly enable it |
+| Job token inbound allowlist | Keep **on** |
+| Group CI/CD variables | Shared non-secret defaults; do not change secret values as part of this baseline |
 | Group Access Token for mirrors | One token → GitHub org `GITLAB_TOKEN` for many projects |
-| Compliance frameworks | Only if you adopt GitLab Ultimate compliance workflows |
+| Push rules | Premium — skip on Free |
+| Secret push protection | Ultimate — skip on Free |
+| Compliance frameworks | Premium / Ultimate — skip on Free |
+| Pull mirroring | Unavailable on GitLab.com Free — keep GitHub **push** mirrors |
 | Instance/group runners | Prefer runners you control for Harbor/k8s jobs |
 
 Do **not** invent a parallel `github-workflows` stack on GitLab unless GitLab CI becomes a primary path. Mirrors may carry `.gitlab-ci.yml` opportunistically for image builds.
@@ -148,13 +186,19 @@ For each project under `dk-raas/dkai`:
 
 - [ ] Default branch `main`
 - [ ] Wiki **off**, squash **default_on**, remove source branch on merge **on**
-- [ ] `main` protected; merge = Maintainers; approvals **0**
+- [ ] Issues and merge requests **on**, access **Only Project Members** (`private`)
+- [ ] Visibility unchanged; forking still enabled; public projects still load without login
+- [ ] `main` protected; push/merge = Maintainers; approvals **0**
 - [ ] If GitHub push-mirror: push = Maintainers **and** allow force push **on**
-- [ ] Visibility unchanged unless deliberate
+- [ ] If GitLab-native / non-mirror: Maintainers push/merge, force-push **off**
+- [ ] Job token inbound allowlist **on**
 - [ ] `GITLAB_TOKEN` present on the GitHub side for that mirror
 
 ## Out of scope
 
 - Changing project visibility in bulk.
+- Enabling group 2FA.
+- Changing CI variable values or unmasking secrets.
+- Paid GitLab controls and plan upgrades.
 - Revoking or rotating tokens without an explicit ops request.
 - Cursor skills / Cloud Agent baselines — see [PROJECT_SETUP.md](./PROJECT_SETUP.md) (GitHub-canonical).
