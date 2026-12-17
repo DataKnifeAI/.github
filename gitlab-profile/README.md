@@ -19,8 +19,10 @@ This GitLab group (`dk-raas/dkai`) is the **mirror / secondary** home for DataKn
 | [`mcp-servers`](https://gitlab.com/dk-raas/dkai/mcp-servers) | MCP servers (agents ↔ infrastructure) |
 | [`devops`](https://gitlab.com/dk-raas/dkai/devops) | GitOps, Rancher deploy, infra |
 | [`high-command`](https://gitlab.com/dk-raas/dkai/high-command) | High Command API / UI |
-| [`tools`](https://gitlab.com/dk-raas/dkai/tools) | Shared tools (e.g. Freya) |
-| [`game-servers`](https://gitlab.com/dk-raas/dkai/game-servers) | Game-server related projects |
+| [`tools`](https://gitlab.com/dk-raas/dkai/tools) | Shared tools and sites (Pulseblade, Nojutsu, DockFire, Stoat) |
+| [`freya`](https://gitlab.com/dk-raas/dkai/freya) | Freya studio peels |
+| [`game-servers`](https://gitlab.com/dk-raas/dkai/game-servers) | Game dedicated-server operators and packs |
+| [`agents`](https://gitlab.com/dk-raas/dkai/agents) | Agent control plane (Bolster, Inferge, Sayagaki) |
 
 ## Org docs (this project)
 
@@ -49,7 +51,7 @@ Paths may live under subgroups. Prefer GitHub for the freshest source of truth w
 ### Apps
 
 - [high-command-api](https://gitlab.com/dk-raas/dkai/high-command/high-command-api) / [high-command-ui](https://gitlab.com/dk-raas/dkai/high-command/high-command-ui)
-- [freya](https://gitlab.com/dk-raas/dkai/tools/freya)
+- [freya-web](https://gitlab.com/dk-raas/dkai/freya/freya-web) / [freya-operator](https://gitlab.com/dk-raas/dkai/freya/freya-operator)
 
 Newer agent-pipeline repos (nauarchos, dioptra, enodios, agent-skills, …) currently live primarily on GitHub; mirror when needed.
 
