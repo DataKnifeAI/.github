@@ -19,8 +19,9 @@ This GitLab group (`dk-raas/dkai`) is the **mirror / secondary** home for DataKn
 | [`mcp-servers`](https://gitlab.com/dk-raas/dkai/mcp-servers) | MCP servers (agents ↔ infrastructure) |
 | [`devops`](https://gitlab.com/dk-raas/dkai/devops) | GitOps, Rancher deploy, infra |
 | [`high-command`](https://gitlab.com/dk-raas/dkai/high-command) | High Command API / UI |
-| [`tools`](https://gitlab.com/dk-raas/dkai/tools) | Shared tools (e.g. Freya) |
-| [`game-servers`](https://gitlab.com/dk-raas/dkai/game-servers) | Game-server related projects |
+| [`tools`](https://gitlab.com/dk-raas/dkai/tools) | Shared tools and sites (Freya, Pulseblade, Nojutsu, DockFire) |
+| [`game-servers`](https://gitlab.com/dk-raas/dkai/game-servers) | Game-server operators and packs |
+| [`agents`](https://gitlab.com/dk-raas/dkai/agents) | Agent control plane (Bolster, Inferge, Sayagaki) |
 
 ## Org docs (this project)
 

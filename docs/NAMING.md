@@ -72,6 +72,21 @@ They do **not** belong in:
 4. Does the README lead with **DataKnifeAI’s job**, then list integrations?
 5. Any upstream mark used only as integration credit, not as our brand?
 
+## GitLab path layout
+
+Use subgroups for discovery; keep the **project slug** identical to GitHub. Group README stays at `dk-raas/dkai/gitlab-profile`.
+
+| Subgroup | Examples |
+|----------|----------|
+| `dk-raas/dkai/mcp-servers/` | `*-mcp` |
+| `dk-raas/dkai/devops/` | `rancher-deploy`, `gitops-*` |
+| `dk-raas/dkai/high-command/` | `high-command-api`, `high-command-ui` |
+| `dk-raas/dkai/tools/` | Freya peels, Pulseblade, Nojutsu, DockFire |
+| `dk-raas/dkai/game-servers/` | `*-operator`, game server packs |
+| `dk-raas/dkai/agents/` | Bolster, Inferge, Sayagaki |
+
+Do **not** invent a different project name on GitLab for the same codebase.
+
 ## Out of scope
 
 - Renaming existing repositories (do that only with an explicit migration plan).
