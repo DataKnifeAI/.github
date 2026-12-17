@@ -81,7 +81,8 @@ Use subgroups for discovery; keep the **project slug** identical to GitHub. Grou
 | `dk-raas/dkai/mcp-servers/` | `*-mcp` |
 | `dk-raas/dkai/devops/` | `rancher-deploy`, `gitops-*` |
 | `dk-raas/dkai/high-command/` | `high-command-api`, `high-command-ui` |
-| `dk-raas/dkai/tools/` | Freya peels, Pulseblade, Nojutsu, DockFire |
+| `dk-raas/dkai/tools/` | Pulseblade, Nojutsu, DockFire |
+| `dk-raas/dkai/freya/` | Freya peels (`freya-web`, `freya-worker`, `freya-api`, `freya-mcp`, `freya-operator`) |
 | `dk-raas/dkai/game-servers/` | `*-operator`, game server packs |
 | `dk-raas/dkai/agents/` | Bolster, Inferge, Sayagaki |
 
