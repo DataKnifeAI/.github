@@ -8,6 +8,7 @@ Organization profile and community files for [DataKnifeAI](https://github.com/Da
 | [`profile/assets/`](profile/assets/) | Org logo assets (1024 header + 384/512 upload sizes) |
 | [`docs/ORG_BRANDING.md`](docs/ORG_BRANDING.md) | Canonical mission, profile copy, and avatar guidance |
 | [`docs/NAMING.md`](docs/NAMING.md) | Repository naming for the agent pipeline (descriptive vs evocative; upstream integrations) |
+| [`AGENTS.md`](AGENTS.md) | Generic agent instructions (no vendor-only copies) |
 | [`docs/PROJECT_SETUP.md`](docs/PROJECT_SETUP.md) | For new/existing projects: short product `AGENTS.md`; skills from [agent-skills](https://github.com/DataKnifeAI/agent-skills); workspace from [agent-workspace](https://github.com/DataKnifeAI/agent-workspace) |
 | [`docs/REPO_PRESENTATION.md`](docs/REPO_PRESENTATION.md) | Product-repo checklist: GitHub description, topics, README lead, hero asset |
 | [`docs/REPO_SETTINGS.md`](docs/REPO_SETTINGS.md) | Recommended repo settings, contribution lockdown, wiki-off / key-theft baseline, branch protection, and lockdown CI |

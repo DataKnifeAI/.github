@@ -25,7 +25,7 @@ The name nods lightly to a tool for getting into systems—applied here to AI de
 
 Before inventing project-local agent files or Cloud / Coder layouts, review the shared baselines:
 
-- **[PROJECT_SETUP.md](https://github.com/DataKnifeAI/.github/blob/main/docs/PROJECT_SETUP.md)** — generic agent instructions (no vendor-only copies)
+- **[AGENTS.md](https://github.com/DataKnifeAI/.github/blob/main/AGENTS.md)** — generic agent instructions (no vendor-only copies)
 - **[agent-skills](https://github.com/DataKnifeAI/agent-skills)** — shared skills for the org
 - **[agent-workspace](https://github.com/DataKnifeAI/agent-workspace)** — Cloud / Coder workspace baseline (vendors `agent-skills`)
 
