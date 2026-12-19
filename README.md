@@ -8,7 +8,7 @@ Organization profile and community files for [DataKnifeAI](https://github.com/Da
 | [`profile/assets/`](profile/assets/) | Org logo assets (1024 header + 384/512 upload sizes) |
 | [`docs/ORG_BRANDING.md`](docs/ORG_BRANDING.md) | Canonical mission, profile copy, and avatar guidance |
 | [`docs/NAMING.md`](docs/NAMING.md) | Repository naming for the agent pipeline (descriptive vs evocative; upstream integrations) |
-| [`docs/PROJECT_SETUP.md`](docs/PROJECT_SETUP.md) | For new/existing projects: vendor Cursor rules from [agent-skills](https://github.com/DataKnifeAI/agent-skills); review skills and [agent-workspace](https://github.com/DataKnifeAI/agent-workspace) |
+| [`docs/PROJECT_SETUP.md`](docs/PROJECT_SETUP.md) | For new/existing projects: short product `AGENTS.md`; skills from [agent-skills](https://github.com/DataKnifeAI/agent-skills); workspace from [agent-workspace](https://github.com/DataKnifeAI/agent-workspace) |
 | [`docs/REPO_PRESENTATION.md`](docs/REPO_PRESENTATION.md) | Product-repo checklist: GitHub description, topics, README lead, hero asset |
 | [`docs/REPO_SETTINGS.md`](docs/REPO_SETTINGS.md) | Recommended repo settings, contribution lockdown, wiki-off / key-theft baseline, branch protection, and lockdown CI |
 | [`docs/GITLAB_MIRROR.md`](docs/GITLAB_MIRROR.md) | GitHub → GitLab group-profile mirror (paths + secrets) |
@@ -22,7 +22,7 @@ The profile README displays the **1024×1024** logo only. Smaller PNGs are retai
 Pushes to `main` (and manual **workflow_dispatch**) sync a **mapped** tree to [`dk-raas/dkai/gitlab-profile`](https://gitlab.com/dk-raas/dkai/gitlab-profile) — the [dk-raas/dkai](https://gitlab.com/groups/dk-raas/dkai) group README project.
 
 Workflow: [`.github/workflows/mirror-gitlab-profile.yml`](.github/workflows/mirror-gitlab-profile.yml)  
-Push action: [`DataKnifeAI/github-workflows` → `push-gitlab-mirror`](https://github.com/DataKnifeAI/github-workflows/tree/main/.github/actions/push-gitlab-mirror) (same pattern as MCP/infra repos; this workflow remaps paths first).
+Push action: [`push-gitlab-mirror`](https://github.com/DataKnifeAI/github-workflows/tree/main/.github/actions/push-gitlab-mirror) on frozen `DataKnifeAI/github-workflows` (catalog home is [sunobe](https://github.com/DataKnifeAI/sunobe); this profile workflow still uses the frozen action until that family migrates). The workflow remaps paths first.
 
 ### Path mapping
 

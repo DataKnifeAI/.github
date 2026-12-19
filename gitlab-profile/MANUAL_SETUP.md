@@ -2,7 +2,7 @@
 
 **Ongoing sync:** after bootstrap, prefer the GitHub Actions workflow in `DataKnifeAI/.github` (see [docs/GITLAB_MIRROR.md](https://github.com/DataKnifeAI/.github/blob/main/docs/GITLAB_MIRROR.md)). This file remains for one-time project/group wiring.
 
-Auth blockers observed during scaffolding: `glab` had **no token** (`glab auth status` → 401), and the Cursor GitLab MCP server was **unauthenticated**. Use these steps after logging in.
+Auth blockers observed during scaffolding: `glab` had **no token** (`glab auth status` → 401), and the GitLab MCP server was **unauthenticated**. Use these steps after logging in.
 
 ## 0. Authenticate
 
