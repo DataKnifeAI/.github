@@ -23,10 +23,11 @@ The name nods lightly to a tool for getting into systems—applied here to AI de
 
 ## For new and existing projects
 
-Before inventing project-local Cursor skills or Cloud Agent layouts, review the shared baselines:
+Before inventing project-local agent files or Cloud / Coder layouts, review the shared baselines:
 
-- **[agent-skills](https://github.com/DataKnifeAI/agent-skills)** — shared Cursor skills for the org
-- **[agent-workspace](https://github.com/DataKnifeAI/agent-workspace)** — Cloud Agent / Coder workspace baseline (vendors `agent-skills`)
+- **[PROJECT_SETUP.md](https://github.com/DataKnifeAI/.github/blob/main/docs/PROJECT_SETUP.md)** — generic agent instructions (no vendor-only copies)
+- **[agent-skills](https://github.com/DataKnifeAI/agent-skills)** — shared skills for the org
+- **[agent-workspace](https://github.com/DataKnifeAI/agent-workspace)** — Cloud / Coder workspace baseline (vendors `agent-skills`)
 
 Short checklist: [PROJECT_SETUP.md](https://github.com/DataKnifeAI/.github/blob/main/docs/PROJECT_SETUP.md).
 
@@ -35,10 +36,10 @@ Short checklist: [PROJECT_SETUP.md](https://github.com/DataKnifeAI/.github/blob/
 ### Agent pipeline & control plane
 
 - **[nauarchos](https://github.com/DataKnifeAI/nauarchos)** — Kubernetes control plane for agent fleets (classes, sandboxes, dependencies, on-demand workers)
-- **[dioptra](https://github.com/DataKnifeAI/dioptra)** — Agent fleet status board (k8s · Cursor/Hermes · issue backlog)
+- **[dioptra](https://github.com/DataKnifeAI/dioptra)** — Agent fleet status board (k8s · issue backlog)
 - **[enodios](https://github.com/DataKnifeAI/enodios)** — One-script Linux setup for Hermes Agent + vLLM self-hosting
-- **[agent-workspace](https://github.com/DataKnifeAI/agent-workspace)** — Starting workspace for Cursor Cloud Agents (managed and self-hosted pools)
-- **[agent-skills](https://github.com/DataKnifeAI/agent-skills)** — Shared Cursor/agent skills across DataKnifeAI projects
+- **[agent-workspace](https://github.com/DataKnifeAI/agent-workspace)** — Starting workspace for Cloud agents and Coder (managed and self-hosted pools)
+- **[agent-skills](https://github.com/DataKnifeAI/agent-skills)** — Shared agent skills across DataKnifeAI projects
 
 ### MCP tools (agents ↔ infrastructure)
 
@@ -52,13 +53,14 @@ Short checklist: [PROJECT_SETUP.md](https://github.com/DataKnifeAI/.github/blob/
 - **[rancher-deploy](https://github.com/DataKnifeAI/rancher-deploy)** — IaC for Rancher Kubernetes on Proxmox
 - **[gitops-core](https://github.com/DataKnifeAI/gitops-core)** / **[gitops-fleet](https://github.com/DataKnifeAI/gitops-fleet)** / **[gitops-tools](https://github.com/DataKnifeAI/gitops-tools)** / **[gitops-dev](https://github.com/DataKnifeAI/gitops-dev)** — Certificate, fleet, tools, and app GitOps
 - **[coder-templates](https://github.com/DataKnifeAI/coder-templates)** — Custom Coder workspace templates
-- **[github-workflows](https://github.com/DataKnifeAI/github-workflows)** — Reusable GitHub Actions for the org
+- **[sunobe](https://github.com/DataKnifeAI/sunobe)** — Reusable GitHub Actions and GitLab CI catalog
+- **[github-workflows](https://github.com/DataKnifeAI/github-workflows)** — Frozen predecessor of sunobe (existing `uses:` stay until that family migrates)
 
 ### Operators & apps
 
 - **[palworld-operator](https://github.com/DataKnifeAI/palworld-operator)** / **[windrose-operator](https://github.com/DataKnifeAI/windrose-operator)** — Game-server operators on Kubernetes
 - **[high-command-api](https://github.com/DataKnifeAI/high-command-api)** / **[high-command-ui](https://github.com/DataKnifeAI/high-command-ui)** / **[high-command-mcp](https://github.com/DataKnifeAI/high-command-mcp)** — Real-time game-data API, UI, and MCP surface
-- **[freya](https://github.com/DataKnifeAI/freya)** — Kubernetes-ready ComfyUI / SwarmUI with GPU support
+- **[freya-web](https://github.com/DataKnifeAI/freya-web)** — Freya Studio UI (featured pin home; `DataKnifeAI/freya` is archived)
 
 ## Principles
 

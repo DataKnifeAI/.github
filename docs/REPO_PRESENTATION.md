@@ -16,5 +16,5 @@ Related: [ORG_BRANDING](./ORG_BRANDING.md), [NAMING](./NAMING.md), [PROJECT_SETU
 ## Notes
 
 - Description and topics follow the “Topics and descriptions” / decision checklist in [NAMING](./NAMING.md).
-- Hero path and “README leads with product job” also appear in the org Cursor rule ([`dataknifeai-common.mdc`](https://github.com/DataKnifeAI/agent-skills/blob/main/rules/dataknifeai-common.mdc)); keep product READMEs aligned when you touch them.
+- Hero path and “README leads with product job” also appear in [PROJECT_SETUP](./PROJECT_SETUP.md); keep product READMEs aligned when you touch them.
 - Org logo / profile assets stay in this `.github` repo — product heroes are per-repo under `docs/assets/`.

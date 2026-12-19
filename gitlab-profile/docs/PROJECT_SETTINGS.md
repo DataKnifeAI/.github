@@ -178,7 +178,7 @@ If `main` is already protected, update the protected-branch flags (PATCH, or unp
 | Pull mirroring | Unavailable on GitLab.com Free — keep GitHub **push** mirrors |
 | Instance/group runners | Prefer runners you control for Harbor/k8s jobs |
 
-Do **not** invent a parallel `github-workflows` stack on GitLab unless GitLab CI becomes a primary path. Mirrors may carry `.gitlab-ci.yml` opportunistically for image builds.
+Do **not** invent a parallel GitLab workflow catalog. Harbor publish and kubectl deploy use `include: project: dk-raas/dkai/devops/sunobe` (`/gitlab/publish.yml`, `/gitlab/deploy.yml`). Mirrors may carry `.gitlab-ci.yml` for those jobs.
 
 ## Alignment checklist (audit)
 
@@ -201,4 +201,4 @@ For each project under `dk-raas/dkai`:
 - Changing CI variable values or unmasking secrets.
 - Paid GitLab controls and plan upgrades.
 - Revoking or rotating tokens without an explicit ops request.
-- Cursor skills / Cloud Agent baselines — see [PROJECT_SETUP.md](./PROJECT_SETUP.md) (GitHub-canonical).
+- Agent skills / `AGENTS.md` baselines — see [PROJECT_SETUP.md](./PROJECT_SETUP.md) (GitHub-canonical).

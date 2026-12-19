@@ -5,7 +5,7 @@ Mirror target: [`dk-raas/dkai/gitlab-profile`](https://gitlab.com/dk-raas/dkai/g
 
 ## Workflow
 
-[`.github/workflows/mirror-gitlab-profile.yml`](../.github/workflows/mirror-gitlab-profile.yml) runs on push to `main` and `workflow_dispatch`. It remaps paths, then force-pushes with [`push-gitlab-mirror`](https://github.com/DataKnifeAI/github-workflows/tree/main/.github/actions/push-gitlab-mirror) from `DataKnifeAI/github-workflows` (same action other org repos use).
+[`.github/workflows/mirror-gitlab-profile.yml`](../.github/workflows/mirror-gitlab-profile.yml) runs on push to `main` and `workflow_dispatch`. It remaps paths, then force-pushes with [`push-gitlab-mirror`](https://github.com/DataKnifeAI/github-workflows/tree/main/.github/actions/push-gitlab-mirror) on frozen `DataKnifeAI/github-workflows`. Catalog home is [sunobe](https://github.com/DataKnifeAI/sunobe); this profile workflow still uses the frozen action until that family migrates.
 
 ## Path mapping
 

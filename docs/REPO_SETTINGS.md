@@ -6,7 +6,7 @@ Aligned with the org mission: keep work **maintainable**, **automated**, and **s
 
 Branch protection defaults assume a **solo maintainer** — safe and automatable, not multi-reviewer gates. Adjust when the org grows ([details](#default-branch-protection--rulesets)).
 
-Related: [`PROJECT_SETUP.md`](PROJECT_SETUP.md) (agent skills / Cursor rules / Cloud Agent workspace), [`REPO_PRESENTATION.md`](REPO_PRESENTATION.md) (description, topics, README hero), [`NAMING.md`](NAMING.md), [`ORG_BRANDING.md`](ORG_BRANDING.md), [`GITLAB_MIRROR.md`](GITLAB_MIRROR.md).
+Related: [`PROJECT_SETUP.md`](PROJECT_SETUP.md) (agent skills / `AGENTS.md` / Cloud workspace), [`REPO_PRESENTATION.md`](REPO_PRESENTATION.md) (description, topics, README hero), [`NAMING.md`](NAMING.md), [`ORG_BRANDING.md`](ORG_BRANDING.md), [`GITLAB_MIRROR.md`](GITLAB_MIRROR.md).
 
 **GitLab mirrors:** first-party repos under [`dk-raas/dkai`](https://gitlab.com/groups/dk-raas/dkai) follow the same solo-dev intent, with an explicit **CI/Mirror exception** so GitHub Actions can force-push with `GITLAB_TOKEN`. See GitLab [`PROJECT_SETTINGS.md`](https://gitlab.com/dk-raas/dkai/gitlab-profile/-/blob/main/docs/PROJECT_SETTINGS.md) (source overlay: [`gitlab-profile/docs/PROJECT_SETTINGS.md`](../gitlab-profile/docs/PROJECT_SETTINGS.md)).
 
@@ -210,11 +210,11 @@ Forks exist to track or contribute upstream. They intentionally differ:
 
 When a fork becomes a long-lived DataKnifeAI product, graduate it: enable issues, adopt `main` if needed, and apply this document’s first-party pattern.
 
-## Relation to `github-workflows`
+## Relation to `sunobe`
 
-Reusable CI lives in [`DataKnifeAI/github-workflows`](https://github.com/DataKnifeAI/github-workflows) (`workflow_call` workflows and composite actions).
+Reusable CI lives in [`DataKnifeAI/sunobe`](https://github.com/DataKnifeAI/sunobe) (`workflow_call` workflows, composite actions, and GitLab `include:` templates). [`DataKnifeAI/github-workflows`](https://github.com/DataKnifeAI/github-workflows) is a **frozen** second repo — existing `uses:` stay valid until that family migrates.
 
-- Caller repos should **pin a tag** (for example `@v1`), not floating `@main`, once a release line is stable.
+- Callers stay `@main` until a family tag exists (`go-v1`, `harbor-v1`). Do not reuse game-server `v1` for a new family.
 - After a consumer wires reusable workflows, add those job/check names to **required status checks** on `main` so automation actually gates merges.
 - Mirror / security reusable workflows (GitLab push, Trivy, game-server verify) are opt-in per repo; protection should only require checks that the repo runs.
 - GitLab side: mirrored projects must allow Maintainer push **and** force-push on `main` so `push-gitlab-mirror` succeeds—documented under GitLab [PROJECT_SETTINGS — CI/Mirror exception](https://gitlab.com/dk-raas/dkai/gitlab-profile/-/blob/main/docs/PROJECT_SETTINGS.md#cimirror-exception-github--gitlab-direct-push). That is intentionally looser than “no force push” on GitHub `main`.
