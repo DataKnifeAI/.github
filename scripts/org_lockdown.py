@@ -120,9 +120,19 @@ def graphql_policies(org: str, names: list[str]) -> dict[str, dict[str, Any]]:
         if not payload:
             continue
         for value in payload.values():
-            if value and value.get("name"):
-                result[value["name"]] = value
+            if value and value.get("id"):
+                result[value["id"]] = value
     return result
+
+
+def policy_for(repo: dict[str, Any], policies: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    node = repo.get("node_id")
+    if not node:
+        return {}
+    value = policies.get(node) or {}
+    if value.get("id") != node:
+        return {}
+    return value
 
 
 def bypass_key(actor: dict[str, Any]) -> tuple[Any, Any, Any]:
@@ -219,7 +229,43 @@ def creation_covers_all_branches(detail: dict[str, Any]) -> bool:
     return "~ALL" in include and not exclude
 
 
+def dedicated_creation_ruleset(detail: dict[str, Any]) -> bool:
+    others = [
+        rule.get("type")
+        for rule in (detail.get("rules") or [])
+        if rule.get("type") and rule.get("type") != "creation"
+    ]
+    return not others
+
+
+def ruleset_owned_by_repository(item: dict[str, Any]) -> bool:
+    source_type = item.get("source_type")
+    if not isinstance(source_type, str) or not source_type.strip():
+        return False
+    return source_type.lower() in {"repository", "repo"}
+
+
+def owned_ruleset(items: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
+    for item in items:
+        if item.get("name") == name and ruleset_owned_by_repository(item):
+            return item
+    return None
+
+
+def list_repo_rulesets(full: str) -> tuple[bool, list[dict[str, Any]], str]:
+    path = f"repos/{full}/rulesets?per_page=100&includes_parents=false"
+    try:
+        data = gh(["api", "--paginate", path])
+    except GhError as exc:
+        return False, [], str(exc)
+    items = data if isinstance(data, list) else []
+    owned = [item for item in items if isinstance(item, dict) and ruleset_owned_by_repository(item)]
+    return True, owned, ""
+
+
 def ruleset_repair_reasons(detail: dict[str, Any]) -> list[str]:
+    if not dedicated_creation_ruleset(detail):
+        return ["branch-creation ruleset is mixed with other rules"]
     reasons = []
     if detail.get("enforcement") != "active":
         reasons.append("branch-creation ruleset is not active")
@@ -246,6 +292,10 @@ def ruleset_repair_body(
     to every branch.
     """
     notes: list[str] = []
+    if not dedicated_creation_ruleset(detail):
+        return None, [
+            "mixed ruleset left unchanged; split creation into a dedicated ruleset"
+        ]
     rules = [dict(rule) for rule in (detail.get("rules") or [])]
     other_rules = [rule for rule in rules if rule.get("type") != "creation"]
     if not any(rule.get("type") == "creation" for rule in rules):
@@ -310,6 +360,21 @@ def protection_put_body(existing: dict[str, Any] | None) -> dict[str, Any]:
         existing_count = current_reviews.get("required_approving_review_count")
         if isinstance(existing_count, int) and not isinstance(existing_count, bool):
             reviews["required_approving_review_count"] = existing_count
+        if "require_last_push_approval" in current_reviews:
+            reviews["require_last_push_approval"] = bool(
+                current_reviews["require_last_push_approval"]
+            )
+        dismissal = named_actor_lists(
+            current_reviews.get("dismissal_restrictions"), keys=("users", "teams")
+        )
+        if dismissal:
+            reviews["dismissal_restrictions"] = dismissal
+        review_bypass = named_actor_lists(
+            current_reviews.get("bypass_pull_request_allowances"),
+            keys=("users", "teams", "apps"),
+        )
+        if review_bypass:
+            reviews["bypass_pull_request_allowances"] = review_bypass
         src = existing.get("required_status_checks")
         if src:
             contexts = src.get("contexts") or []
@@ -390,6 +455,103 @@ def created_recently(repo: dict[str, Any], days: int) -> bool:
     return created >= datetime.now(timezone.utc) - timedelta(days=days)
 
 
+def named_actor_lists(
+    block: Any, keys: tuple[str, ...] = ("users", "teams", "apps")
+) -> dict[str, list[str]] | None:
+    if not isinstance(block, dict):
+        return None
+    names: dict[str, list[str]] = {}
+    for key in keys:
+        labels: list[str] = []
+        for item in block.get(key) or []:
+            if isinstance(item, str) and item:
+                labels.append(item)
+            elif isinstance(item, dict):
+                label = item.get("login") or item.get("slug") or ""
+                if label:
+                    labels.append(label)
+        if labels:
+            names[key] = labels
+    return names or None
+
+
+def automated_security_fixes_state(body: Any) -> str:
+    if not isinstance(body, dict):
+        return "unreadable"
+    if body.get("paused"):
+        return "paused"
+    if body.get("enabled"):
+        return "enabled"
+    return "disabled"
+
+
+def resolve_live_repo(
+    org: str, name: str, expected_id: Any
+) -> tuple[dict[str, Any] | None, str]:
+    ok, live, err = gh_ok(["api", f"repos/{org}/{name}"])
+    if not ok or not isinstance(live, dict):
+        return None, err or "repository unreadable"
+    if expected_id is not None and live.get("id") != expected_id:
+        return None, f"repository identity mismatch for {org}/{name}"
+    return live, ""
+
+
+PUBLIC_REPORT_KEYS = frozenset(
+    {
+        "name",
+        "id",
+        "private",
+        "archived",
+        "fork",
+        "default_branch",
+        "created_at",
+        "drift",
+        "plan_blocked",
+        "notes",
+        "applied",
+        "failures",
+        "has_wiki",
+        "issue_creation_policy",
+        "pull_request_creation_policy",
+        "protection_state",
+        "rulesets_readable",
+        "ruleset_id",
+        "secret_scanning",
+        "secret_scanning_push_protection",
+        "dependabot_alerts",
+        "dependabot_security_updates",
+        "default_workflow_permissions",
+        "fork_pr_approval_policy",
+        "actions_enabled",
+    }
+)
+
+
+def public_report_view(report: dict[str, Any]) -> dict[str, Any]:
+    return {key: report[key] for key in PUBLIC_REPORT_KEYS if key in report}
+
+
+def merge_apply_into_reread(
+    apply_report: dict[str, Any], latest: dict[str, Any]
+) -> dict[str, Any]:
+    merged = dict(latest)
+    merged["applied"] = list(apply_report.get("applied") or [])
+    merged["failures"] = list(apply_report.get("failures") or [])
+    if apply_report.get("private") and not latest.get("private"):
+        return merged
+    notes = list(latest.get("notes") or [])
+    for note in apply_report.get("notes") or []:
+        if note not in notes:
+            notes.append(note)
+    merged["notes"] = notes
+    blocked = list(latest.get("plan_blocked") or [])
+    for item in apply_report.get("plan_blocked") or []:
+        if item not in blocked:
+            blocked.append(item)
+    merged["plan_blocked"] = blocked
+    return merged
+
+
 def protection_confirmed_missing(err: str) -> bool:
     return "Branch not protected" in err or "404" in err
 
@@ -436,6 +598,7 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
     report: dict[str, Any] = {
         "name": name,
         "id": repo.get("id"),
+        "node_id": repo.get("node_id"),
         "private": private,
         "archived": archived,
         "fork": bool(repo.get("fork")),
@@ -447,7 +610,7 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
         "applied": [],
         "failures": [],
     }
-    policy = policies.get(name) or {}
+    policy = policy_for(repo, policies)
     wiki = policy.get("hasWikiEnabled")
     if wiki is None:
         wiki = repo.get("has_wiki")
@@ -461,7 +624,9 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
 
     if wiki:
         report["drift"].append("wiki is enabled")
-    if issue_policy and issue_policy != "COLLABORATORS_ONLY":
+    if not issue_policy:
+        report["drift"].append("issue creation policy is unverified")
+    elif issue_policy not in ("COLLABORATORS_ONLY", "collaborators_only"):
         report["drift"].append(f"issue creation policy is {issue_policy}")
     if not pr_policy:
         report["drift"].append("pull request creation policy is unverified")
@@ -472,7 +637,7 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
         report["notes"].append("archived; writes skipped")
         return report
 
-    ok, rulesets, err = gh_ok(["api", f"repos/{full}/rulesets"])
+    ok, rulesets, err = list_repo_rulesets(full)
     report["rulesets_readable"] = ok
     matching = None
     if not ok:
@@ -481,10 +646,7 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
         else:
             report["drift"].append(f"rulesets unreadable: {err}")
     else:
-        for item in rulesets or []:
-            if item.get("name") == RULESET_NAME:
-                matching = item
-                break
+        matching = owned_ruleset(rulesets, RULESET_NAME)
         if not matching:
             if private:
                 report["plan_blocked"].append("branch-creation ruleset missing (private/Free)")
@@ -526,7 +688,13 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
             report["drift"].append("secret scanning push protection is not enabled")
 
     alerts = endpoint_state(f"repos/{full}/vulnerability-alerts")
-    updates = endpoint_state(f"repos/{full}/automated-security-fixes")
+    ok_fix, fix_body, err_fix = gh_ok(["api", f"repos/{full}/automated-security-fixes"])
+    if ok_fix:
+        updates = automated_security_fixes_state(fix_body)
+    elif "404" in err_fix or "Not Found" in err_fix:
+        updates = "disabled"
+    else:
+        updates = "unreadable"
     report["dependabot_alerts"] = alerts
     report["dependabot_security_updates"] = updates
     if not private:
@@ -534,7 +702,11 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
             report["drift"].append("Dependabot alerts are off")
         elif alerts == "unreadable":
             report["drift"].append("Dependabot alerts are unverified")
-        if updates == "disabled":
+        if updates == "paused":
+            report["notes"].append(
+                "Dependabot security updates are paused; resume them in repository settings"
+            )
+        elif updates == "disabled":
             report["drift"].append("Dependabot security updates are off")
         elif updates == "unreadable":
             report["drift"].append("Dependabot security updates are unverified")
@@ -630,20 +802,20 @@ def repair_branch_creation_ruleset(full: str, ruleset_id: Any, report: dict[str,
 
 def apply_classic_protection(full: str, report: dict[str, Any]) -> None:
     state = report.get("protection_state")
-    if state == "unreadable":
-        report["failures"].append(
-            "protection update skipped: existing protection could not be read"
-        )
+    if state in {"skipped", "unavailable"}:
         return
-    if state == "missing":
-        existing = None
-    elif state == "present" and isinstance(report.get("protection"), dict):
-        existing = report["protection"]
+    ok_live, live, err_live = gh_ok(
+        ["api", branch_protection_endpoint(full, report["default_branch"])]
+    )
+    if ok_live and isinstance(live, dict):
+        existing = live
         if not protection_drift(existing):
             return
+    elif protection_confirmed_missing(err_live):
+        existing = None
     else:
         report["failures"].append(
-            "protection update skipped: protection state was not confirmed"
+            f"protection update skipped: reread failed: {err_live}"
         )
         return
     body = protection_put_body(existing)
@@ -674,7 +846,11 @@ def apply_dependabot(full: str, report: dict[str, Any], *, failure_bucket: str) 
             report["applied"].append("Dependabot alerts")
         else:
             report[failure_bucket].append(f"Dependabot alerts enable failed: {err_dep}")
-    if report.get("dependabot_security_updates") == "disabled":
+    if report.get("dependabot_security_updates") in {"paused"}:
+        report["notes"].append(
+            "Dependabot security updates are paused; resume them in repository settings"
+        )
+    elif report.get("dependabot_security_updates") == "disabled":
         ok_fix, _, err_fix = gh_ok(
             ["api", "-X", "PUT", f"repos/{full}/automated-security-fixes"]
         )
@@ -685,6 +861,11 @@ def apply_dependabot(full: str, report: dict[str, Any], *, failure_bucket: str) 
 
 
 def apply_repo(org: str, repo: dict[str, Any], report: dict[str, Any]) -> None:
+    live, err = resolve_live_repo(org, repo["name"], report.get("id"))
+    if live is None:
+        report["failures"].append(f"apply skipped: {err}")
+        return
+    repo = live
     name = repo["name"]
     full = f"{org}/{name}"
     if repo.get("archived"):
@@ -721,12 +902,9 @@ def apply_repo(org: str, repo: dict[str, Any], report: dict[str, Any]) -> None:
 
     if not repo.get("private"):
         matching = None
-        ok, rulesets, err = gh_ok(["api", f"repos/{full}/rulesets"])
+        ok, rulesets, err = list_repo_rulesets(full)
         if ok:
-            for item in rulesets or []:
-                if item.get("name") == RULESET_NAME:
-                    matching = item
-                    break
+            matching = owned_ruleset(rulesets, RULESET_NAME)
             if not matching:
                 body = ruleset_create_body()
                 ok_create, _, err_create = gh_ok(
@@ -887,6 +1065,7 @@ def redact_private_reports(
 
 def print_report(reports: list[dict[str, Any]], summary: dict[str, Any]) -> None:
     shown_reports, shown_summary = redact_private_reports(reports, summary)
+    shown_reports = [public_report_view(report) for report in shown_reports]
     print(json.dumps({"summary": shown_summary, "repos": shown_reports}, indent=2, default=str))
     print("\n# lockdown summary", file=sys.stderr)
     redacted_note = ""
@@ -986,13 +1165,7 @@ def main() -> int:
                 new_reports.append(kept)
                 continue
             latest = inspect_repo(args.org, latest_repo, policies)
-            latest["applied"] = report.get("applied") or []
-            latest["failures"] = report.get("failures") or []
-            if report.get("plan_blocked"):
-                latest["plan_blocked"] = list(
-                    dict.fromkeys((latest.get("plan_blocked") or []) + report["plan_blocked"])
-                )
-            new_reports.append(latest)
+            new_reports.append(merge_apply_into_reread(report, latest))
         reports = new_reports
 
     summary = summarize(reports, args.mode)

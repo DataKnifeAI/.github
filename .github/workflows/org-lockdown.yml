@@ -1,5 +1,7 @@
+---
 # Audit DataKnifeAI repository lockdown and, when a token is present, apply
 # missing per-repo controls. Never changes visibility. Never requires 1+ reviews.
+# pull_request / push run unit tests only — no org token, no apply.
 name: Org repository lockdown
 
 on:
@@ -19,6 +21,17 @@ on:
         description: If set above 0, only repos created in the last N days
         type: string
         default: "0"
+  pull_request:
+    paths:
+      - scripts/org_lockdown.py
+      - scripts/test_org_lockdown.py
+      - .github/workflows/org-lockdown.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/org_lockdown.py
+      - scripts/test_org_lockdown.py
+      - .github/workflows/org-lockdown.yml
 
 permissions:
   contents: read
@@ -28,8 +41,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest scripts/test_org_lockdown.py -v
+
   audit:
     name: Audit lockdown
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: test
     runs-on: ubuntu-latest
     outputs:
       admin_token: ${{ steps.token.outputs.admin_token }}
@@ -77,9 +101,12 @@ jobs:
   apply:
     name: Apply missing lockdown
     runs-on: ubuntu-latest
-    needs: audit
+    needs:
+      - test
+      - audit
     if: >
       always() &&
+      needs.test.result == 'success' &&
       (
         github.event.inputs.mode == 'apply' ||
         (github.event_name == 'schedule' && needs.audit.outputs.admin_token == 'true')
