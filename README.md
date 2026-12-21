@@ -9,6 +9,8 @@ Organization profile and community files for [DataKnifeAI](https://github.com/Da
 | [`docs/ORG_BRANDING.md`](docs/ORG_BRANDING.md) | Canonical mission, profile copy, and avatar guidance |
 | [`docs/NAMING.md`](docs/NAMING.md) | Repository naming for the agent pipeline (descriptive vs evocative; upstream integrations) |
 | [`AGENTS.md`](AGENTS.md) | Generic agent instructions (no vendor-only copies) |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Catalog YAML lint + script unit tests (`yaml / lint`, `python / test`) |
+| [`.github/workflows/sayagaki-review.yml`](.github/workflows/sayagaki-review.yml) | Hosted Sayagaki after those checks; squash-merge stamp is dkai-sayagaki |
 | [`.github/workflows/sync-open-prs-board.yml`](.github/workflows/sync-open-prs-board.yml) | Hourly GitHub App sync of open org PRs onto the public [Open PRs](https://github.com/orgs/DataKnifeAI/projects/1) board |
 | [`scripts/sync_open_prs_board.py`](scripts/sync_open_prs_board.py) | Board sync script (lanes + Family; archives closed PRs) |
 | [`docs/PROJECT_SETUP.md`](docs/PROJECT_SETUP.md) | For new/existing projects: short product `AGENTS.md`; skills from [agent-skills](https://github.com/DataKnifeAI/agent-skills); workspace from [agent-workspace](https://github.com/DataKnifeAI/agent-workspace) |
@@ -19,6 +21,12 @@ Organization profile and community files for [DataKnifeAI](https://github.com/Da
 | [`docs/GITLAB_MIRROR.md`](docs/GITLAB_MIRROR.md) | Mirror workflow, path mapping, and required secrets |
 
 The profile README displays the **1024×1024** logo only. Smaller PNGs are retained for GitHub/GitLab avatar upload—see the branding doc.
+
+## CI and review
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) wraps [sunobe](https://github.com/DataKnifeAI/sunobe) `yaml.yml` and `python.yml` (unittest discover under `scripts/`; no ruff/pytest package). There is no Harbor image, so this repo has no GitLab `publish.yml` / `deploy.yml`. The GitLab **group profile** push stays in [`.github/workflows/mirror-gitlab-profile.yml`](.github/workflows/mirror-gitlab-profile.yml).
+
+[`.github/workflows/sayagaki-review.yml`](.github/workflows/sayagaki-review.yml) waits for `yaml / lint, python / test`, then hosted review on `dkai-nprd`. Merge after **dkai-sayagaki** APPROVE on HEAD.
 
 ## Open PRs board
 
