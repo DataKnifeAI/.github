@@ -1,0 +1,53 @@
+---
+# Hourly (and manual) sync of open org PRs onto the public Open PRs board.
+# Mint a dkai-sayagaki installation token — GITHUB_TOKEN cannot write org projects.
+# After merge: grant Organization permission Projects (Read and write) on
+# dkai-sayagaki, then Accept the new permission on the org installation.
+name: Sync Open PRs board
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/sync_open_prs_board.py
+      - scripts/test_sync_open_prs_board.py
+      - .github/workflows/sync-open-prs-board.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/sync_open_prs_board.py
+      - scripts/test_sync_open_prs_board.py
+      - .github/workflows/sync-open-prs-board.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest scripts/test_sync_open_prs_board.py -v
+
+  sync:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: App token
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.SAYAGAKI_GH_APP_ID }}
+          private-key: ${{ secrets.SAYAGAKI_GH_APP_PRIVATE_KEY }}
+          owner: DataKnifeAI
+      - name: Sync board
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BOARD_OWNER: DataKnifeAI
+          BOARD_NUMBER: "1"
+        run: python3 scripts/sync_open_prs_board.py

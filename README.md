@@ -9,6 +9,8 @@ Organization profile and community files for [DataKnifeAI](https://github.com/Da
 | [`docs/ORG_BRANDING.md`](docs/ORG_BRANDING.md) | Canonical mission, profile copy, and avatar guidance |
 | [`docs/NAMING.md`](docs/NAMING.md) | Repository naming for the agent pipeline (descriptive vs evocative; upstream integrations) |
 | [`AGENTS.md`](AGENTS.md) | Generic agent instructions (no vendor-only copies) |
+| [`.github/workflows/sync-open-prs-board.yml`](.github/workflows/sync-open-prs-board.yml) | Hourly GitHub App sync of open org PRs onto the public [Open PRs](https://github.com/orgs/DataKnifeAI/projects/1) board |
+| [`scripts/sync_open_prs_board.py`](scripts/sync_open_prs_board.py) | Board sync script (lanes + Family; archives closed PRs) |
 | [`docs/PROJECT_SETUP.md`](docs/PROJECT_SETUP.md) | For new/existing projects: short product `AGENTS.md`; skills from [agent-skills](https://github.com/DataKnifeAI/agent-skills); workspace from [agent-workspace](https://github.com/DataKnifeAI/agent-workspace) |
 | [`docs/REPO_PRESENTATION.md`](docs/REPO_PRESENTATION.md) | Product-repo checklist: GitHub description, topics, README lead, hero asset |
 | [`docs/REPO_SETTINGS.md`](docs/REPO_SETTINGS.md) | Recommended repo settings, contribution lockdown, wiki-off / key-theft baseline, branch protection, and lockdown CI |
@@ -17,6 +19,14 @@ Organization profile and community files for [DataKnifeAI](https://github.com/Da
 | [`docs/GITLAB_MIRROR.md`](docs/GITLAB_MIRROR.md) | Mirror workflow, path mapping, and required secrets |
 
 The profile README displays the **1024×1024** logo only. Smaller PNGs are retained for GitHub/GitLab avatar upload—see the branding doc.
+
+## Open PRs board
+
+Public org project: [Open PRs](https://github.com/orgs/DataKnifeAI/projects/1). Views split product work from Dependabot/lockfile noise.
+
+[`.github/workflows/sync-open-prs-board.yml`](.github/workflows/sync-open-prs-board.yml) runs hourly (`17 * * * *`) and on **workflow_dispatch**. It mints a [dkai-sayagaki](https://github.com/apps/dkai-sayagaki) installation token (`vars.SAYAGAKI_GH_APP_ID` + `secrets.SAYAGAKI_GH_APP_PRIVATE_KEY`) because `GITHUB_TOKEN` cannot write organization projects.
+
+Enable **Organization permissions → Projects: Read and write** on dkai-sayagaki, then **Accept** the new permission on the org installation. Pull request CI only runs the unit tests (no app token, no writes).
 
 ## GitLab group profile mirror
 
