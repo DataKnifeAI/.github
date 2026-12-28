@@ -403,6 +403,30 @@ class LimitedTokenFieldTests(unittest.TestCase):
         self.assertIn("secret scanning is not enabled", drift)
         self.assertFalse(notes)
 
+    def test_disabled_scanning_without_admin_is_still_drift(self) -> None:
+        security = {
+            "secret_scanning": {"status": "disabled"},
+            "secret_scanning_push_protection": {"status": "disabled"},
+        }
+        drift, notes = ol.secret_scanning_drift(security, admin=False)
+        self.assertIn("secret scanning is not enabled", drift)
+        self.assertFalse(notes)
+
+    def test_missing_status_with_admin_is_unverified_not_disabled(self) -> None:
+        drift, notes = ol.secret_scanning_drift(None, admin=True)
+        self.assertFalse(drift)
+        self.assertTrue(notes)
+
+    def test_mixed_none_and_disabled_without_admin(self) -> None:
+        security = {
+            "secret_scanning": {"status": "disabled"},
+            "secret_scanning_push_protection": {},
+        }
+        drift, notes = ol.secret_scanning_drift(security, admin=False)
+        self.assertEqual(drift, ["secret scanning is not enabled"])
+        self.assertTrue(any("push protection" in n.lower() for n in notes))
+        self.assertFalse(any("is not enabled" in n for n in notes))
+
 
 class RulesetPutRetryTests(unittest.TestCase):
     def test_put_drops_integration_bypass_after_422(self) -> None:

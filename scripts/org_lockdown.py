@@ -289,41 +289,44 @@ def repo_is_admin(repo: dict[str, Any]) -> bool:
 def ruleset_drift(detail: dict[str, Any], *, admin: bool) -> tuple[list[str], list[str]]:
     """GITHUB_TOKEN omits bypass_actors (empty list). That is unverified, not missing."""
     reasons = ruleset_repair_reasons(detail)
-    if admin:
+    missing = required_bypass_present(detail.get("bypass_actors") or [])
+    if admin or not missing:
         return reasons, []
-    notes: list[str] = []
-    kept: list[str] = []
-    for item in reasons:
-        if "missing bypass" in item:
-            notes.append("ruleset bypass actors unverified without admin token")
-        else:
-            kept.append(item)
-    return kept, notes
+    kept = [item for item in reasons if not item.startswith("branch-creation ruleset missing bypass:")]
+    return kept, ["ruleset bypass actors unverified without admin token"]
+
+
+def _scan_status(security: dict[str, Any] | None, key: str) -> str | None:
+    if not security:
+        return None
+    block = security.get(key)
+    if not isinstance(block, dict):
+        return None
+    status = block.get("status")
+    return status if isinstance(status, str) and status else None
 
 
 def secret_scanning_drift(
     security: dict[str, Any] | None, *, admin: bool
 ) -> tuple[list[str], list[str]]:
-    if not security:
-        if admin:
-            return (
-                [
-                    "secret scanning is not enabled",
-                    "secret scanning push protection is not enabled",
-                ],
-                [],
-            )
-        return [], ["secret scanning unverified without admin token"]
+    """Explicit disabled is drift. Missing status is unverified, never 'is not enabled'."""
+    pairs = (
+        (_scan_status(security, "secret_scanning"), "secret scanning"),
+        (
+            _scan_status(security, "secret_scanning_push_protection"),
+            "secret scanning push protection",
+        ),
+    )
     drift: list[str] = []
-    scanning = (security.get("secret_scanning") or {}).get("status")
-    push_prot = (security.get("secret_scanning_push_protection") or {}).get("status")
-    if scanning is None and push_prot is None and not admin:
-        return [], ["secret scanning unverified without admin token"]
-    if scanning != "enabled":
-        drift.append("secret scanning is not enabled")
-    if push_prot != "enabled":
-        drift.append("secret scanning push protection is not enabled")
-    return drift, []
+    notes: list[str] = []
+    for status, label in pairs:
+        if status == "enabled":
+            continue
+        if status == "disabled":
+            drift.append(f"{label} is not enabled")
+            continue
+        notes.append(f"{label} unverified without admin token" if not admin else f"{label} status unverified")
+    return drift, notes
 
 
 def ruleset_repair_body(
@@ -703,6 +706,15 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
         report["notes"].append("archived; writes skipped")
         return report
 
+    if not repo_is_admin(repo) or repo.get("security_and_analysis") is None:
+        ok_live, live, _err_live = gh_ok(["api", f"repos/{full}"])
+        if ok_live and isinstance(live, dict):
+            repo = dict(repo)
+            if live.get("permissions"):
+                repo["permissions"] = live["permissions"]
+            if "security_and_analysis" in live:
+                repo["security_and_analysis"] = live["security_and_analysis"]
+
     ok, rulesets, err = list_repo_rulesets(full)
     report["rulesets_readable"] = ok
     matching = None
@@ -745,22 +757,18 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
         record_protection(report, private, ok_prot, protection, err_prot)
 
     security = repo.get("security_and_analysis")
-    if security is None and not repo_is_admin(repo):
-        ok_live, live, _err_live = gh_ok(["api", f"repos/{full}"])
-        if ok_live and isinstance(live, dict):
-            security = live.get("security_and_analysis")
-            if live.get("permissions"):
-                repo = dict(repo)
-                repo["permissions"] = live.get("permissions")
     scan_drift, scan_notes = secret_scanning_drift(
         security if isinstance(security, dict) else None,
         admin=repo_is_admin(repo),
     )
     if isinstance(security, dict):
-        report["secret_scanning"] = (security.get("secret_scanning") or {}).get("status")
-        report["secret_scanning_push_protection"] = (
-            security.get("secret_scanning_push_protection") or {}
-        ).get("status")
+        report["secret_scanning"] = _scan_status(security, "secret_scanning")
+        report["secret_scanning_push_protection"] = _scan_status(
+            security, "secret_scanning_push_protection"
+        )
+    else:
+        report["secret_scanning"] = None
+        report["secret_scanning_push_protection"] = None
     if not private:
         report["drift"].extend(scan_drift)
         report["notes"].extend(scan_notes)
