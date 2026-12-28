@@ -383,6 +383,16 @@ class LimitedTokenFieldTests(unittest.TestCase):
         self.assertFalse(any("missing bypass" in item for item in drift))
         self.assertTrue(any("bypass" in n.lower() for n in notes))
 
+    def test_partial_bypass_without_admin_is_still_drift(self) -> None:
+        detail = _creation_only(
+            bypass_actors=[
+                {"actor_id": None, "actor_type": "OrganizationAdmin", "bypass_mode": "always"},
+            ]
+        )
+        drift, notes = ol.ruleset_drift(detail, admin=False)
+        self.assertTrue(any("missing bypass" in item for item in drift))
+        self.assertFalse(notes)
+
     def test_empty_bypass_with_admin_is_drift(self) -> None:
         detail = _creation_only(bypass_actors=[])
         drift, notes = ol.ruleset_drift(detail, admin=True)

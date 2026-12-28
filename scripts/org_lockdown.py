@@ -287,13 +287,21 @@ def repo_is_admin(repo: dict[str, Any]) -> bool:
 
 
 def ruleset_drift(detail: dict[str, Any], *, admin: bool) -> tuple[list[str], list[str]]:
-    """GITHUB_TOKEN omits bypass_actors (empty list). That is unverified, not missing."""
+    """Empty/omitted bypass lists from GITHUB_TOKEN are unverified. A partial list is real drift."""
     reasons = ruleset_repair_reasons(detail)
-    missing = required_bypass_present(detail.get("bypass_actors") or [])
-    if admin or not missing:
+    actors = detail["bypass_actors"] if "bypass_actors" in detail else None
+    unreadable = actors is None or (isinstance(actors, list) and not actors)
+    if admin or not unreadable:
         return reasons, []
-    kept = [item for item in reasons if not item.startswith("branch-creation ruleset missing bypass:")]
-    return kept, ["ruleset bypass actors unverified without admin token"]
+    kept = [
+        item
+        for item in reasons
+        if not item.startswith("branch-creation ruleset missing bypass:")
+    ]
+    notes = []
+    if len(kept) < len(reasons):
+        notes.append("ruleset bypass actors unverified without admin token")
+    return kept, notes
 
 
 def _scan_status(security: dict[str, Any] | None, key: str) -> str | None:
@@ -769,9 +777,9 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
     else:
         report["secret_scanning"] = None
         report["secret_scanning_push_protection"] = None
+    report["notes"].extend(scan_notes)
     if not private:
         report["drift"].extend(scan_drift)
-        report["notes"].extend(scan_notes)
 
     alerts = endpoint_state(f"repos/{full}/vulnerability-alerts")
     ok_fix, fix_body, err_fix = gh_ok(["api", f"repos/{full}/automated-security-fixes"])
