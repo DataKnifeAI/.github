@@ -282,6 +282,50 @@ def ruleset_repair_reasons(detail: dict[str, Any]) -> list[str]:
     return reasons
 
 
+def repo_is_admin(repo: dict[str, Any]) -> bool:
+    return (repo.get("permissions") or {}).get("admin") is True
+
+
+def ruleset_drift(detail: dict[str, Any], *, admin: bool) -> tuple[list[str], list[str]]:
+    """GITHUB_TOKEN omits bypass_actors (empty list). That is unverified, not missing."""
+    reasons = ruleset_repair_reasons(detail)
+    if admin:
+        return reasons, []
+    notes: list[str] = []
+    kept: list[str] = []
+    for item in reasons:
+        if "missing bypass" in item:
+            notes.append("ruleset bypass actors unverified without admin token")
+        else:
+            kept.append(item)
+    return kept, notes
+
+
+def secret_scanning_drift(
+    security: dict[str, Any] | None, *, admin: bool
+) -> tuple[list[str], list[str]]:
+    if not security:
+        if admin:
+            return (
+                [
+                    "secret scanning is not enabled",
+                    "secret scanning push protection is not enabled",
+                ],
+                [],
+            )
+        return [], ["secret scanning unverified without admin token"]
+    drift: list[str] = []
+    scanning = (security.get("secret_scanning") or {}).get("status")
+    push_prot = (security.get("secret_scanning_push_protection") or {}).get("status")
+    if scanning is None and push_prot is None and not admin:
+        return [], ["secret scanning unverified without admin token"]
+    if scanning != "enabled":
+        drift.append("secret scanning is not enabled")
+    if push_prot != "enabled":
+        drift.append("secret scanning push protection is not enabled")
+    return drift, []
+
+
 def ruleset_repair_body(
     detail: dict[str, Any],
 ) -> tuple[dict[str, Any] | None, list[str]]:
@@ -678,7 +722,10 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
             if ok_detail and isinstance(detail, dict):
                 report["ruleset_id"] = detail.get("id")
                 report["ruleset"] = detail
-                report["drift"].extend(ruleset_repair_reasons(detail))
+                admin = repo_is_admin(repo)
+                drift, notes = ruleset_drift(detail, admin=admin)
+                report["drift"].extend(drift)
+                report["notes"].extend(notes)
             else:
                 record_unreadable(
                     report, private=private, kind="ruleset detail", err=err_detail
@@ -697,16 +744,26 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
         )
         record_protection(report, private, ok_prot, protection, err_prot)
 
-    security = repo.get("security_and_analysis") or {}
-    scanning = (security.get("secret_scanning") or {}).get("status")
-    push_prot = (security.get("secret_scanning_push_protection") or {}).get("status")
-    report["secret_scanning"] = scanning
-    report["secret_scanning_push_protection"] = push_prot
+    security = repo.get("security_and_analysis")
+    if security is None and not repo_is_admin(repo):
+        ok_live, live, _err_live = gh_ok(["api", f"repos/{full}"])
+        if ok_live and isinstance(live, dict):
+            security = live.get("security_and_analysis")
+            if live.get("permissions"):
+                repo = dict(repo)
+                repo["permissions"] = live.get("permissions")
+    scan_drift, scan_notes = secret_scanning_drift(
+        security if isinstance(security, dict) else None,
+        admin=repo_is_admin(repo),
+    )
+    if isinstance(security, dict):
+        report["secret_scanning"] = (security.get("secret_scanning") or {}).get("status")
+        report["secret_scanning_push_protection"] = (
+            security.get("secret_scanning_push_protection") or {}
+        ).get("status")
     if not private:
-        if scanning != "enabled":
-            report["drift"].append("secret scanning is not enabled")
-        if push_prot != "enabled":
-            report["drift"].append("secret scanning push protection is not enabled")
+        report["drift"].extend(scan_drift)
+        report["notes"].extend(scan_notes)
 
     alerts = endpoint_state(f"repos/{full}/vulnerability-alerts")
     ok_fix, fix_body, err_fix = gh_ok(["api", f"repos/{full}/automated-security-fixes"])

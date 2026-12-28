@@ -376,6 +376,34 @@ class InsufficientScopeTests(unittest.TestCase):
         self.assertTrue(report["drift"])
 
 
+class LimitedTokenFieldTests(unittest.TestCase):
+    def test_empty_bypass_without_admin_is_unverified(self) -> None:
+        detail = _creation_only(bypass_actors=[])
+        drift, notes = ol.ruleset_drift(detail, admin=False)
+        self.assertFalse(any("missing bypass" in item for item in drift))
+        self.assertTrue(any("bypass" in n.lower() for n in notes))
+
+    def test_empty_bypass_with_admin_is_drift(self) -> None:
+        detail = _creation_only(bypass_actors=[])
+        drift, notes = ol.ruleset_drift(detail, admin=True)
+        self.assertTrue(any("missing bypass" in item for item in drift))
+        self.assertFalse(notes)
+
+    def test_missing_security_payload_without_admin_is_unverified(self) -> None:
+        drift, notes = ol.secret_scanning_drift(None, admin=False)
+        self.assertFalse(drift)
+        self.assertTrue(notes)
+
+    def test_disabled_scanning_with_admin_is_drift(self) -> None:
+        security = {
+            "secret_scanning": {"status": "disabled"},
+            "secret_scanning_push_protection": {"status": "disabled"},
+        }
+        drift, notes = ol.secret_scanning_drift(security, admin=True)
+        self.assertIn("secret scanning is not enabled", drift)
+        self.assertFalse(notes)
+
+
 class RulesetPutRetryTests(unittest.TestCase):
     def test_put_drops_integration_bypass_after_422(self) -> None:
         body = {
