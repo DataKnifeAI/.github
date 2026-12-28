@@ -33,12 +33,12 @@ Keep repo names lowercase, hyphenated, short. Descriptions carry the mission sen
 
 ### Evocative names for pipeline “products”
 
-Allowed for control-plane / fleet pieces where a metaphor aids memory (e.g. Nauarchos, Dioptra, Enodios, Freya).
+Allowed for control-plane / fleet pieces where a metaphor aids memory (e.g. Bolster, Hamon, Billet, Freya).
 
 Rules:
 
 1. **One metaphor family per surface** — prefer Greek/command/survey language for the agent fleet; don’t mix random franchises into the same layer.
-2. **Explain in the description** — name + short gloss (“Ναύαρχος — fleet admiral”) + what it does in plain English.
+2. **Explain in the description** — name + short gloss (“Bolster — fasten into the cluster”) + what it does in plain English.
 3. **Independence** — the evocative name must make sense if we swap runtimes (Cursor, Hermes Agent, custom). It must not be a reskin of an upstream brand.
 4. **Light mythos, light game nods** — Titanfall / Data Knife stays an org-level wink, not a repo naming system.
 
@@ -47,7 +47,7 @@ Rules:
 Upstream names (Hermes Agent, Hermes models, Cursor, vLLM, Rancher, …) belong in:
 
 - README “integrates with …” sections
-- Topics only on repos whose *primary* job is that integration (e.g. Enodios ↔ Hermes Agent + vLLM)
+- Topics only on repos whose *primary* job is that integration (e.g. Billet ↔ Hermes Agent + vLLM)
 - Adapter / provider field names in APIs (`runtime: hermes | cursor | custom`)
 
 They do **not** belong in:
@@ -56,7 +56,7 @@ They do **not** belong in:
 - Org-wide topics on multi-runtime projects (prefer `agents`, `control-plane`, `mcp`, etc.)
 - Framing the fleet as a Hermes ecosystem when the north star is a multi-runtime pipeline
 
-**Enodios** is correctly Hermes-shaped (bootstrap for that stack). **Nauarchos** / **Dioptra** should stay fleet-shaped; mention Hermes as a first/runtime adapter, not as the product identity.
+**Billet** is correctly Hermes-shaped (bootstrap for that stack). **Bolster** / **Hamon** should stay fleet-shaped; mention Hermes as a first/runtime adapter, not as the product identity. GitHub still redirects the old slugs (`nauarchos`, `dioptra`, `enodios`) — do not use those names in new copy.
 
 ### Topics and descriptions
 
@@ -81,10 +81,10 @@ Use subgroups for discovery; keep the **project slug** identical to GitHub. Grou
 | `dk-raas/dkai/mcp-servers/` | `*-mcp` |
 | `dk-raas/dkai/devops/` | `rancher-deploy`, `gitops-*` |
 | `dk-raas/dkai/high-command/` | `high-command-api`, `high-command-ui` |
-| `dk-raas/dkai/tools/` | Pulseblade, Nojutsu, DockFire, Stoat |
+| `dk-raas/dkai/tools/` | Pulseblade, Nojutsu, DockFire, Fumibashi, Stoat |
 | `dk-raas/dkai/freya/` | Freya peels (`freya-web`, `freya-worker`, `freya-api`, `freya-mcp`, `freya-operator`) |
 | `dk-raas/dkai/game-servers/` | Game dedicated-server operators and packs |
-| `dk-raas/dkai/agents/` | Bolster, Inferge, Sayagaki |
+| `dk-raas/dkai/agents/` | Bolster, Inferge, Sayagaki, Hamon, Billet |
 
 Do **not** invent a different project name on GitLab for the same codebase.
 
