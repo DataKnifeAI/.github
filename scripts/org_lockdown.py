@@ -552,6 +552,28 @@ def merge_apply_into_reread(
     return merged
 
 
+def insufficient_scope(err: str) -> bool:
+    text = (err or "").lower()
+    return "resource not accessible" in text or "must have admin" in text
+
+
+def record_unreadable(
+    report: dict[str, Any],
+    *,
+    private: bool,
+    kind: str,
+    err: str,
+) -> None:
+    """Scope-limited reads are notes; other public read failures stay drift."""
+    if private:
+        report["plan_blocked"].append(f"{kind} unavailable: {err}")
+        return
+    if insufficient_scope(err):
+        report["notes"].append(f"{kind} unreadable without admin token: {err}")
+        return
+    report["drift"].append(f"{kind} unreadable: {err}")
+
+
 def protection_confirmed_missing(err: str) -> bool:
     return "Branch not protected" in err or "404" in err
 
@@ -587,7 +609,7 @@ def record_protection(
             report["drift"].append("classic default-branch protection missing")
         return
     report["protection_state"] = "unreadable"
-    report["drift"].append(f"classic protection unreadable: {err}")
+    record_unreadable(report, private=private, kind="classic protection", err=err)
 
 
 def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> dict[str, Any]:
@@ -641,10 +663,7 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
     report["rulesets_readable"] = ok
     matching = None
     if not ok:
-        if private:
-            report["plan_blocked"].append(f"rulesets unavailable: {err}")
-        else:
-            report["drift"].append(f"rulesets unreadable: {err}")
+        record_unreadable(report, private=private, kind="rulesets", err=err)
     else:
         matching = owned_ruleset(rulesets, RULESET_NAME)
         if not matching:
@@ -661,7 +680,9 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
                 report["ruleset"] = detail
                 report["drift"].extend(ruleset_repair_reasons(detail))
             else:
-                report["drift"].append(f"ruleset detail unreadable: {err_detail}")
+                record_unreadable(
+                    report, private=private, kind="ruleset detail", err=err_detail
+                )
 
     if repo.get("fork"):
         report["protection"] = None
@@ -701,7 +722,7 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
         if alerts == "disabled":
             report["drift"].append("Dependabot alerts are off")
         elif alerts == "unreadable":
-            report["drift"].append("Dependabot alerts are unverified")
+            report["notes"].append("Dependabot alerts unverified without admin token")
         if updates == "paused":
             report["notes"].append(
                 "Dependabot security updates are paused; resume them in repository settings"
@@ -709,7 +730,9 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
         elif updates == "disabled":
             report["drift"].append("Dependabot security updates are off")
         elif updates == "unreadable":
-            report["drift"].append("Dependabot security updates are unverified")
+            report["notes"].append(
+                "Dependabot security updates unverified without admin token"
+            )
 
     ok_wf, workflow_perms, err_wf = gh_ok(
         ["api", f"repos/{full}/actions/permissions/workflow"]
@@ -721,11 +744,9 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
         if workflow_perms.get("default_workflow_permissions") != "read":
             report["drift"].append("Actions default workflow permissions are not read")
     else:
-        message = f"Actions workflow permissions unreadable: {err_wf}"
-        if private:
-            report["plan_blocked"].append(message)
-        else:
-            report["drift"].append(message)
+        record_unreadable(
+            report, private=private, kind="Actions workflow permissions", err=err_wf
+        )
 
     ok_appr, approval, err_appr = gh_ok(
         ["api", f"repos/{full}/actions/permissions/fork-pr-contributor-approval"]
@@ -763,6 +784,36 @@ def inspect_repo(org: str, repo: dict[str, Any], policies: dict[str, Any]) -> di
     return report
 
 
+def put_ruleset(
+    full: str, ruleset_id: Any, body: dict[str, Any]
+) -> tuple[bool, str, dict[str, Any]]:
+    """PUT a ruleset. On 422, drop Integration bypass actors and retry once."""
+    args = [
+        "api",
+        "-X",
+        "PUT",
+        f"repos/{full}/rulesets/{ruleset_id}",
+        "--input",
+        "-",
+    ]
+    ok, _, err = gh_ok(args, input_obj=body)
+    if ok:
+        return True, "", body
+    actors = list(body.get("bypass_actors") or [])
+    if "422" not in (err or "") or not any(
+        actor.get("actor_type") == "Integration" for actor in actors
+    ):
+        return False, err, body
+    retry = dict(body)
+    retry["bypass_actors"] = [
+        actor for actor in actors if actor.get("actor_type") != "Integration"
+    ]
+    ok_retry, _, err_retry = gh_ok(args, input_obj=retry)
+    if ok_retry:
+        return True, "", retry
+    return False, err_retry or err, retry
+
+
 def repair_branch_creation_ruleset(full: str, ruleset_id: Any, report: dict[str, Any]) -> None:
     """Re-read the ruleset being updated and patch it without dropping other rules."""
     ok_detail, detail, err_detail = gh_ok(["api", f"repos/{full}/rulesets/{ruleset_id}"])
@@ -782,17 +833,7 @@ def repair_branch_creation_ruleset(full: str, ruleset_id: Any, report: dict[str,
     if coverage_only and notes:
         report["failures"].extend(notes)
         return
-    ok_upd, _, err_upd = gh_ok(
-        [
-            "api",
-            "-X",
-            "PUT",
-            f"repos/{full}/rulesets/{ruleset_id}",
-            "--input",
-            "-",
-        ],
-        input_obj=body,
-    )
+    ok_upd, err_upd, _sent = put_ruleset(full, ruleset_id, body)
     if ok_upd:
         report["applied"].append("repaired branch-creation ruleset")
         report["notes"].extend(notes)
@@ -1114,6 +1155,12 @@ def parse_args() -> argparse.Namespace:
         default=[],
         help="Limit to one or more repository names.",
     )
+    parser.add_argument(
+        "--fail-on-public-drift",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Exit 1 when public repos still have drift (audit default). Schedule apply uses --no-fail-on-public-drift so apply can run.",
+    )
     return parser.parse_args()
 
 
@@ -1170,7 +1217,7 @@ def main() -> int:
 
     summary = summarize(reports, args.mode)
     print_report(reports, summary)
-    if summary["public_blocking"]:
+    if args.fail_on_public_drift and summary["public_blocking"]:
         return 1
     return 0
 

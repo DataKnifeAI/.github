@@ -340,6 +340,69 @@ class GraphQLPolicyTests(unittest.TestCase):
         self.assertEqual(ol.policy_for(repo, policies)["id"], "R_A")
 
 
+class InsufficientScopeTests(unittest.TestCase):
+    def test_resource_not_accessible_is_insufficient_scope(self) -> None:
+        self.assertTrue(
+            ol.insufficient_scope("gh: HTTP 403: Resource not accessible by integration")
+        )
+        self.assertFalse(ol.insufficient_scope("Branch not protected"))
+
+    def test_unreadable_public_rulesets_are_notes_not_drift(self) -> None:
+        report: dict = {
+            "name": "sayagaki",
+            "private": False,
+            "drift": [],
+            "notes": [],
+            "plan_blocked": [],
+        }
+        ol.record_unreadable(
+            report,
+            private=False,
+            kind="rulesets",
+            err="HTTP 403: Resource not accessible by integration",
+        )
+        self.assertFalse(report["drift"])
+        self.assertTrue(any("admin token" in n.lower() for n in report["notes"]))
+
+    def test_other_unreadable_public_errors_stay_drift(self) -> None:
+        report: dict = {
+            "name": "sayagaki",
+            "private": False,
+            "drift": [],
+            "notes": [],
+            "plan_blocked": [],
+        }
+        ol.record_unreadable(report, private=False, kind="rulesets", err="HTTP 500: boom")
+        self.assertTrue(report["drift"])
+
+
+class RulesetPutRetryTests(unittest.TestCase):
+    def test_put_drops_integration_bypass_after_422(self) -> None:
+        body = {
+            "name": ol.RULESET_NAME,
+            "bypass_actors": [
+                {"actor_id": None, "actor_type": "OrganizationAdmin", "bypass_mode": "always"},
+                {"actor_id": 999, "actor_type": "Integration", "bypass_mode": "always"},
+            ],
+        }
+        calls: list[dict] = []
+
+        def fake_ok(args, input_obj=None):
+            calls.append(input_obj)
+            if input_obj and any(
+                a.get("actor_type") == "Integration" for a in input_obj.get("bypass_actors") or []
+            ):
+                return False, None, "HTTP 422: Integration must be part of the ruleset source"
+            return True, {}, ""
+
+        with patch.object(ol, "gh_ok", side_effect=fake_ok):
+            ok, err, sent = ol.put_ruleset("DataKnifeAI/sayagaki", 1, body)
+        self.assertTrue(ok)
+        self.assertEqual(err, "")
+        self.assertEqual(len(calls), 2)
+        self.assertFalse(any(a.get("actor_type") == "Integration" for a in sent["bypass_actors"]))
+
+
 class WorkflowTests(unittest.TestCase):
     def test_pull_request_runs_tests_not_apply(self):
         path = os.path.join(
@@ -351,6 +414,13 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("test_org_lockdown.py", text)
         self.assertIn("github.event_name == 'schedule'", text)
         self.assertIn("github.event_name == 'workflow_dispatch'", text)
+        self.assertNotIn("continue-on-error:", text)
+        self.assertIn("needs.audit.result == 'success'", text)
+        self.assertIn("github.event.repository.default_branch", text)
+        apply_idx = text.find("name: Apply missing lockdown")
+        apply_block = text[apply_idx:]
+        self.assertIn("github.event_name == 'schedule'", apply_block)
+        self.assertNotIn("github.event.inputs.mode == 'apply'", apply_block)
 
 
 if __name__ == "__main__":
