@@ -20,7 +20,7 @@ This GitLab group (`dk-raas/dkai`) is the **mirror / secondary** home for DataKn
 | [`devops`](https://gitlab.com/dk-raas/dkai/devops) | GitOps, Rancher deploy, infra |
 | [`high-command`](https://gitlab.com/dk-raas/dkai/high-command) | High Command API / UI |
 | [`tools`](https://gitlab.com/dk-raas/dkai/tools) | Shared tools (Pulseblade, Nojutsu, DockFire, Fumibashi, Deckprism) |
-| [`freya`](https://gitlab.com/dk-raas/dkai/freya) | Freya studio peels |
+| [`freya`](https://gitlab.com/dk-raas/dkai/freya) | Freya Studio (web, api, worker, operator, mcp) |
 | [`game-servers`](https://gitlab.com/dk-raas/dkai/game-servers) | Game dedicated-server operators (GitHub-canonical until mirrored) |
 | [`agents`](https://gitlab.com/dk-raas/dkai/agents) | Agent control plane (Bolster, Sayagaki; Inferge/Hamon/Billet still GitHub-first) |
 

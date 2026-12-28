@@ -82,7 +82,7 @@ Use subgroups for discovery; keep the **project slug** identical to GitHub. Grou
 | `dk-raas/dkai/devops/` | `rancher-deploy`, `gitops-*` |
 | `dk-raas/dkai/high-command/` | `high-command-api`, `high-command-ui` |
 | `dk-raas/dkai/tools/` | Pulseblade, Nojutsu, DockFire, Fumibashi, Stoat |
-| `dk-raas/dkai/freya/` | Freya peels (`freya-web`, `freya-worker`, `freya-api`, `freya-mcp`, `freya-operator`) |
+| `dk-raas/dkai/freya/` | Freya Studio (`freya-web`, `freya-worker`, `freya-api`, `freya-mcp`, `freya-operator`) |
 | `dk-raas/dkai/game-servers/` | Game dedicated-server operators and packs |
 | `dk-raas/dkai/agents/` | Bolster, Inferge, Sayagaki, Hamon, Billet |
 
